@@ -1,0 +1,205 @@
+{
+  "main": {
+    "id": "4d9032c445515f2a",
+    "type": "split",
+    "children": [
+      {
+        "id": "8133c6a400329b3e",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "316e1dfb05c3abdb",
+            "type": "leaf",
+            "state": {
+              "type": "graph",
+              "state": {},
+              "icon": "lucide-git-fork",
+              "title": "Graph view"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "vertical"
+  },
+  "left": {
+    "id": "7ad322073f5ab229",
+    "type": "split",
+    "children": [
+      {
+        "id": "06edadc947df2d3f",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "9f6d59800bd8c72d",
+            "type": "leaf",
+            "state": {
+              "type": "file-explorer",
+              "state": {
+                "sortOrder": "alphabetical",
+                "autoReveal": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-folder-closed",
+              "title": "Files"
+            }
+          },
+          {
+            "id": "7ee9eb7c612d8f23",
+            "type": "leaf",
+            "state": {
+              "type": "search",
+              "state": {
+                "query": "",
+                "matchingCase": false,
+                "explainSearch": false,
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical"
+              },
+              "icon": "lucide-search",
+              "title": "Search"
+            }
+          },
+          {
+            "id": "bad9970198343e2c",
+            "type": "leaf",
+            "state": {
+              "type": "bookmarks",
+              "state": {
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-bookmark",
+              "title": "Bookmarks"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300
+  },
+  "right": {
+    "id": "de2136798aa7c962",
+    "type": "split",
+    "children": [
+      {
+        "id": "ea7071ec4f946a4e",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "21d88d2039b1f224",
+            "type": "leaf",
+            "state": {
+              "type": "backlink",
+              "state": {
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical",
+                "showSearch": false,
+                "searchQuery": "",
+                "backlinkCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-coming-in",
+              "title": "Backlinks"
+            }
+          },
+          {
+            "id": "4115485bf34f5a67",
+            "type": "leaf",
+            "state": {
+              "type": "outgoing-link",
+              "state": {
+                "linksCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-going-out",
+              "title": "Outgoing links"
+            }
+          },
+          {
+            "id": "f67b8fcf80bf8671",
+            "type": "leaf",
+            "state": {
+              "type": "tag",
+              "state": {
+                "sortOrder": "frequency",
+                "useHierarchy": true,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-tags",
+              "title": "Tags"
+            }
+          },
+          {
+            "id": "59d730ee75607a79",
+            "type": "leaf",
+            "state": {
+              "type": "all-properties",
+              "state": {
+                "sortOrder": "frequency",
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-archive",
+              "title": "All properties"
+            }
+          },
+          {
+            "id": "650e1c03e65e2911",
+            "type": "leaf",
+            "state": {
+              "type": "outline",
+              "state": {
+                "followCursor": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-list",
+              "title": "Outline"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300,
+    "collapsed": true
+  },
+  "left-ribbon": {
+    "hiddenItems": {
+      "switcher:Open quick switcher": false,
+      "graph:Open graph view": false,
+      "canvas:Create new canvas": false,
+      "daily-notes:Open today's daily note": false,
+      "templates:Insert template": false,
+      "command-palette:Open command palette": false,
+      "bases:Create new base": false
+    }
+  },
+  "active": "9f6d59800bd8c72d",
+  "lastOpenFiles": [
+    "Backend/trace-backend/src/main/java/com/example/trace_backend/delivery/PublicTrackingController.java",
+    "Backend/trace-backend/tmp/io_grpc_netty_shaded_netty_tcnative_windows_x86_643196132577619934744.dll",
+    "Backend/trace-backend/tmp/tomcat.8080.4562656991104963204/work/Tomcat/localhost/ROOT",
+    "Backend/trace-backend/tmp/tomcat.8080.4562656991104963204/work/Tomcat/localhost",
+    "Backend/trace-backend/tmp/tomcat.8080.4562656991104963204/work/Tomcat",
+    "Backend/trace-backend/tmp/tomcat.8080.4562656991104963204/work",
+    "Backend/trace-backend/tmp/tomcat-docbase.8080.13075972295498390598",
+    "Backend/trace-backend/tmp/tomcat.8080.4562656991104963204",
+    "Frontend/dist/assets/ShipmentMap-DkOXhqoh.js",
+    "Frontend/dist/assets/index-Lcsp_nxD.js",
+    "Backend/trace-backend/tmp/io_grpc_netty_shaded_netty_tcnative_windows_x86_6414332083500683169198.dll",
+    "Frontend/dist/assets/trace-truck-cutout-CoYa5ncZ.png",
+    "Frontend/dist/assets/trace-logo-DWqdOUwt.png",
+    "Frontend/dist/assets/trace-logo-D3BrQ_Ze.jpeg",
+    "Frontend/src/assets/trace-logo.png",
+    "Frontend/dist/trace-logo-favicon.png",
+    "Frontend/public/trace-logo-favicon.png",
+    "Frontend/node_modules/yargs/README.md"
+  ]
+}

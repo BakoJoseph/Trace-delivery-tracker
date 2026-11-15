@@ -1,0 +1,21 @@
+@import url('https://fonts.googleapis.com/css2?family=Dosis:wght@400;500;600;700;800&display=swap');
+
+:root{font-family:'Dosis',Arial,sans-serif;color:#1d1d1f;background:#f5f5f7;font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-optical-sizing:auto;font-weight:500;--navy:#1d1d1f;--blue:#007aff;--orange:#007aff;--green:#007aff;--bg:#f5f5f7;--surface:#fff;--muted:#aaa;--line:#e5e5e9}*{box-sizing:border-box}body{margin:0;min-width:320px;min-height:100vh}button,input{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}::selection{background:#cce3ff;color:#1d1d1f}
+::-webkit-scrollbar{
+    width:5px;
+    height:5px;
+}
+::-webkit-scrollbar-track{
+    background: transparent;
+}
+::-webkit-scrollbar-thumb{
+    background:#007aff;
+    border:1px solid #e7ebf2;
+    border-radius:999px;
+}
+::-webkit-scrollbar-thumb:hover{
+    background:#1d1d1f;
+}
+::-webkit-scrollbar-corner{
+    background:#e7ebf2;
+}
