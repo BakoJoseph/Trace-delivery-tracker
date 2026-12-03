@@ -4,9 +4,10 @@
 
 1. Open the Firebase project `trace-f61b3` in the Firebase Console.
 2. In **Authentication → Sign-in method**, enable **Email/Password** and **Google**. Add a support email for Google sign-in.
-3. In **Project settings → General → Your apps**, register a Web app if one does not exist, then copy its Firebase web configuration.
-4. Copy `.env.example` to `.env.local` in this `Frontend` directory and fill in the web app values. `VITE_FIREBASE_PROJECT_ID` should remain `trace-f61b3` unless the backend is intentionally moved to a different Firebase project.
-5. Restart Vite after changing `.env.local`.
+3. In **Authentication → Settings → Authorized domains**, make sure `localhost` is present for local development and add the production hostname after deployment. Add hostnames only, without `https://` or a path.
+4. In **Project settings → General → Your apps**, register a Web app if one does not exist, then copy its Firebase web configuration.
+5. Copy `.env.example` to `.env.local` in this `Frontend` directory and fill in the web app values. `VITE_FIREBASE_PROJECT_ID` should remain `trace-f61b3` unless the backend is intentionally moved to a different Firebase project.
+6. Restart Vite after changing `.env.local`.
 
 The Firebase web config is intended for browser use. Do not put a service-account JSON or private key in the frontend. `.env.local` is ignored by Git.
 

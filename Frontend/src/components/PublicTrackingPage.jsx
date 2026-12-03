@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
-import traceLogo from '../assets/trace-wordmark.png'
+import traceMarkLight from '../assets/trace-mark-light.png'
+import traceMarkDark from '../assets/trace-mark-dark.png'
+import traceWordmarkLight from '../assets/trace-wordmark-light.png'
+import traceWordmarkDark from '../assets/trace-wordmark-dark.png'
 import Icon from './Icon'
 import { formatDeliveryEstimate } from '../services/deliveryEta'
 import { confirmPublicReceipt, fetchPublicTracking, requestPublicReschedule } from '../services/deliveryApi'
+import { getUserMessage } from '../services/userMessages'
 
 const statusCopy = {
   CREATED: ['Shipment created', 'The sender has prepared your package.'],
@@ -38,7 +42,7 @@ export default function PublicTrackingPage({ token, isDark, onThemeToggle }) {
     try {
       setDelivery(await fetchPublicTracking(token))
     } catch (requestError) {
-      setError(requestError.message || 'This private tracking link could not be loaded.')
+      setError(getUserMessage(requestError, 'We couldn’t load this tracking link. Check the link and try again.'))
     } finally {
       setLoading(false)
     }
@@ -51,7 +55,7 @@ export default function PublicTrackingPage({ token, isDark, onThemeToggle }) {
         const result = await fetchPublicTracking(token)
         if (mounted) { setDelivery(result); setError('') }
       } catch (requestError) {
-        if (mounted) setError(requestError.message || 'This private tracking link could not be loaded.')
+        if (mounted) setError(getUserMessage(requestError, 'We couldn’t load this tracking link. Check the link and try again.'))
       } finally {
         if (mounted) setLoading(false)
       }
@@ -72,7 +76,7 @@ export default function PublicTrackingPage({ token, isDark, onThemeToggle }) {
       setCode('')
       await refresh()
     } catch (requestError) {
-      setConfirmationError(requestError.message || 'We could not confirm receipt. Check the code and try again.')
+      setConfirmationError(getUserMessage(requestError, 'We couldn’t confirm receipt. Check the code and try again.'))
     } finally {
       setConfirming(false)
     }
@@ -90,7 +94,7 @@ export default function PublicTrackingPage({ token, isDark, onThemeToggle }) {
       setRescheduleNote('')
       await refresh()
     } catch (requestError) {
-      setRescheduleError(requestError.message || 'Could not request a different delivery date.')
+      setRescheduleError(getUserMessage(requestError, 'We couldn’t request another delivery date. Please try again.'))
     } finally { setRescheduleBusy(false) }
   }
 
@@ -100,7 +104,7 @@ export default function PublicTrackingPage({ token, isDark, onThemeToggle }) {
 
   return <main className={`public-tracking-page ${isDark ? 'theme-dark' : 'theme-light'}`}>
     <header className="public-tracking-header">
-      <div className="public-brand"><img src={traceLogo} alt="Trace"/><small>DELIVERY TRACKER</small></div>
+      <div className="public-brand"><img className="public-brand-mark-image" src={isDark ? traceMarkDark : traceMarkLight} alt="" aria-hidden="true"/><img className="public-brand-text-image" src={isDark ? traceWordmarkDark : traceWordmarkLight} alt="Trace"/><small>DELIVERY TRACKER</small></div>
       <div className="public-header-actions"><span className="private-link-label"><Icon name="lock" size={13}/> PRIVATE TRACKING</span><button className="theme-toggle" type="button" onClick={onThemeToggle} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}><Icon name={isDark ? 'light' : 'dark'} size={20}/></button></div>
     </header>
 

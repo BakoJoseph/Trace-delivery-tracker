@@ -1,27 +1,75 @@
 import { auth } from '../firebase'
+import { getUserMessage } from './userMessages'
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
+const otpSessionStorageKey = 'trace-email-otp-session'
+
+function readEmailOtpSession() {
+  try {
+    const persistentToken = localStorage.getItem(otpSessionStorageKey)
+    if (persistentToken) return persistentToken
+  } catch { /* Fall back to the current tab when persistent browser storage is unavailable. */ }
+  try {
+    const tabToken = sessionStorage.getItem(otpSessionStorageKey)
+    if (!tabToken) return null
+    try {
+      localStorage.setItem(otpSessionStorageKey, tabToken)
+      sessionStorage.removeItem(otpSessionStorageKey)
+    } catch { /* Keep the token in session storage if local storage is disabled. */ }
+    return tabToken
+  } catch { return null }
+}
 
 async function authorizedRequest(path, options = {}) {
   const user = auth?.currentUser
   if (!user) throw new Error('Please sign in before requesting shipment data.')
-  const idToken = await user.getIdToken()
+  let idToken
+  try {
+    idToken = await user.getIdToken()
+  } catch (error) {
+    throw new Error(getUserMessage(error, 'Your sign-in session needs refreshing. Please sign in again.'))
+  }
   const isMultipart = options.body instanceof FormData
-  const response = await fetch(`${apiBaseUrl}${path}`, {
-    ...options,
-    headers: {
-      ...(!isMultipart ? { 'Content-Type': 'application/json' } : {}),
-      Authorization: `Bearer ${idToken}`,
-      ...options.headers,
-    },
-  })
+  const otpSessionToken = readEmailOtpSession()
+  let response
+  try {
+    response = await fetch(`${apiBaseUrl}${path}`, {
+      ...options,
+      headers: {
+        ...(!isMultipart ? { 'Content-Type': 'application/json' } : {}),
+        Authorization: `Bearer ${idToken}`,
+        ...(otpSessionToken ? { 'X-Trace-OTP-Session': otpSessionToken } : {}),
+        ...options.headers,
+      },
+    })
+  } catch (error) {
+    throw new Error(getUserMessage(error, 'We couldn’t reach Trace. Check your connection and try again.'))
+  }
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
-    const error = new Error(body.error || `Trace API request failed (${response.status}).`)
+    if (response.status === 401 && body.error?.includes('email OTP session')) {
+      clearEmailOtpSession()
+      window.dispatchEvent(new Event('trace:email-otp-required'))
+    }
+    const error = new Error(getUserMessage({ message: body.error, status: response.status }, 'We couldn’t complete that request. Please try again.'))
     error.status = response.status
     throw error
   }
   return response.status === 204 ? null : response.json()
+}
+
+async function publicRequest(path, options = {}, fallback = 'We couldn’t complete that request. Please try again.') {
+  let response
+  try {
+    response = await fetch(`${apiBaseUrl}${path}`, options)
+  } catch (error) {
+    throw new Error(getUserMessage(error, 'We couldn’t connect to Trace. Check your internet connection and try again.'))
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    throw new Error(getUserMessage({ message: body.error, status: response.status }, fallback))
+  }
+  return response.json()
 }
 
 export function fetchDelivery(trackingId) {
@@ -58,41 +106,23 @@ export function respondToReschedule(trackingId, approve) {
 }
 
 export function fetchPublicTracking(token) {
-  return fetch(`${apiBaseUrl}/api/public/tracking/${encodeURIComponent(token)}`).then(async (response) => {
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({}))
-      throw new Error(body.error || `Tracking link could not be loaded (${response.status}).`)
-    }
-    return response.json()
-  })
+  return publicRequest(`/api/public/tracking/${encodeURIComponent(token)}`, {}, 'We couldn’t load this tracking link. Check the link and try again.')
 }
 
 export function confirmPublicReceipt(token, code) {
-  return fetch(`${apiBaseUrl}/api/public/tracking/${encodeURIComponent(token)}/confirm`, {
+  return publicRequest(`/api/public/tracking/${encodeURIComponent(token)}/confirm`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ code }),
-  }).then(async (response) => {
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({}))
-      throw new Error(body.error || `Confirmation failed (${response.status}).`)
-    }
-    return response.json()
-  })
+  }, 'We couldn’t confirm receipt. Check the code and try again.')
 }
 
 export function requestPublicReschedule(token, requestedDate, note) {
-  return fetch(`${apiBaseUrl}/api/public/tracking/${encodeURIComponent(token)}/reschedule`, {
+  return publicRequest(`/api/public/tracking/${encodeURIComponent(token)}/reschedule`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ requestedDate, note }),
-  }).then(async (response) => {
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({}))
-      throw new Error(body.error || `Date request failed (${response.status}).`)
-    }
-    return response.json()
-  })
+  }, 'We couldn’t request another delivery date. Please try again.')
 }
 
 export function fetchNotifications() {
@@ -119,7 +149,32 @@ export function requestEmailCode() {
 }
 
 export function verifyEmailCode(code) {
-  return authorizedRequest('/api/auth/email-otp/verify', { method: 'POST', body: JSON.stringify({ code }) })
+  return authorizedRequest('/api/auth/email-otp/verify', { method: 'POST', body: JSON.stringify({ code }) }).then((result) => {
+    try {
+      localStorage.setItem(otpSessionStorageKey, result.sessionToken)
+      try { sessionStorage.removeItem(otpSessionStorageKey) } catch { /* The persistent token is already saved. */ }
+    } catch {
+      try {
+        sessionStorage.setItem(otpSessionStorageKey, result.sessionToken)
+      } catch {
+        throw new Error('Your browser couldn’t save the sign-in session. Enable site storage and try again.')
+      }
+    }
+    return result
+  })
+}
+
+export function validateEmailOtpSession() {
+  return authorizedRequest('/api/auth/email-otp/session')
+}
+
+export function hasEmailOtpSession() {
+  return Boolean(readEmailOtpSession())
+}
+
+export function clearEmailOtpSession() {
+  try { localStorage.removeItem(otpSessionStorageKey) } catch { /* Persistent browser storage can be unavailable. */ }
+  try { sessionStorage.removeItem(otpSessionStorageKey) } catch { /* Tab storage can be unavailable. */ }
 }
 
 export function fetchProfile() {

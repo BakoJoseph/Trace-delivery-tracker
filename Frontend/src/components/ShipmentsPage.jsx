@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Reveal from './Reveal'
 import Icon from './Icon'
 import { createDelivery } from '../services/deliveryApi'
+import { getUserMessage } from '../services/userMessages'
 
 function formatPlace(properties) {
   const primary = [properties.housenumber, properties.street].filter(Boolean).join(' ')
@@ -10,22 +11,28 @@ function formatPlace(properties) {
 
 function LocationField({ id, label, value, placeholder, onChange, onUseCurrentLocation, locating }) {
   const [suggestions, setSuggestions] = useState([])
+  const [suggestionError, setSuggestionError] = useState('')
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    if (!open || value.trim().length < 3) { setSuggestions([]); setLoading(false); return undefined }
+    if (!open || value.trim().length < 3) { setSuggestions([]); setLoading(false); setSuggestionError(''); return undefined }
     const controller = new AbortController()
     const timer = setTimeout(async () => {
       setLoading(true)
+      setSuggestionError('')
       try {
         const params = new URLSearchParams({ q: value.trim(), limit: '6', lang: 'en' })
         const response = await fetch(`https://photon.komoot.io/api/?${params}`, { signal: controller.signal })
         if (!response.ok) throw new Error('Location lookup failed')
         const data = await response.json()
         setSuggestions((data.features || []).map((feature) => ({ label: formatPlace(feature.properties), coordinates: feature.geometry?.coordinates })).filter((place) => place.label))
+        setSuggestionError('')
       } catch (error) {
-        if (error.name !== 'AbortError') setSuggestions([])
+        if (error.name !== 'AbortError') {
+          setSuggestions([])
+          setSuggestionError(getUserMessage(error, 'Location suggestions are unavailable right now. You can still type the address.'))
+        }
       } finally {
         if (!controller.signal.aborted) setLoading(false)
       }
@@ -33,7 +40,7 @@ function LocationField({ id, label, value, placeholder, onChange, onUseCurrentLo
     return () => { clearTimeout(timer); controller.abort() }
   }, [value, open])
 
-  return <div className="location-field"><div className="location-field-heading"><label htmlFor={id}>{label}</label><button className="use-current-location" type="button" onClick={onUseCurrentLocation} disabled={locating}><Icon name="locate" size={14}/>{locating ? 'Locating…' : 'Use my location'}</button></div><div className="location-input-wrap"><input id={id} required value={value} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 140)} onChange={(event) => { onChange(event.target.value, null); setOpen(true) }} placeholder={placeholder} autoComplete="off" role="combobox" aria-expanded={open && suggestions.length > 0} aria-autocomplete="list"/><span className="location-loading" aria-live="polite">{loading ? 'Searching…' : ''}</span>{open && suggestions.length > 0 && <div className="location-suggestions" role="listbox">{suggestions.map((place, index) => <button type="button" role="option" key={`${place.label}-${index}`} onMouseDown={(event) => event.preventDefault()} onClick={() => { onChange(place.label, place.coordinates); setOpen(false); setSuggestions([]) }}><span className="location-suggestion-icon"><Icon name="pin" size={16}/></span><span>{place.label}</span></button>)}</div>}</div></div>
+  return <div className="location-field"><div className="location-field-heading"><label htmlFor={id}>{label}</label><button className="use-current-location" type="button" onClick={onUseCurrentLocation} disabled={locating}><Icon name="locate" size={14}/>{locating ? 'Locating…' : 'Use my location'}</button></div><div className="location-input-wrap"><input id={id} required value={value} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 140)} onChange={(event) => { onChange(event.target.value, null); setOpen(true) }} placeholder={placeholder} autoComplete="off" role="combobox" aria-expanded={open && suggestions.length > 0} aria-autocomplete="list"/><span className="location-loading" aria-live="polite">{loading ? 'Searching…' : ''}</span>{open && suggestions.length > 0 && <div className="location-suggestions" role="listbox">{suggestions.map((place, index) => <button type="button" role="option" key={`${place.label}-${index}`} onMouseDown={(event) => event.preventDefault()} onClick={() => { onChange(place.label, place.coordinates); setOpen(false); setSuggestions([]) }}><span className="location-suggestion-icon"><Icon name="pin" size={16}/></span><span>{place.label}</span></button>)}</div>}</div>{suggestionError && <small className="location-suggestion-error" role="status">{suggestionError}</small>}</div>
 }
 
 export default function ShipmentsPage({ shipments, loading = false, loadError = '', onCreated, onTrack, onShare, onRevokeShare, onRespondToReschedule }) {
@@ -74,7 +81,7 @@ export default function ShipmentsPage({ shipments, loading = false, loadError = 
       updateLocation(field, address, [longitude, latitude])
       setLocationMessage(`${field === 'pickupAddress' ? 'Pickup' : 'Delivery'} address filled from your current location.`)
     } catch (error) {
-      const permissionMessage = error?.code === 1 ? 'Allow location access in your browser, then try again.' : error?.code === 3 ? 'Location lookup timed out. Try again or enter the address manually.' : error.message || 'Could not get your current location.'
+      const permissionMessage = error?.code === 1 ? 'Allow location access in your browser, then try again.' : error?.code === 3 ? 'Location lookup timed out. Try again or enter the address manually.' : getUserMessage(error, 'We couldn’t get your location. Enter the address manually or try again.')
       setLocationMessage(permissionMessage)
     } finally {
       setLocatingField('')
@@ -94,7 +101,7 @@ export default function ShipmentsPage({ shipments, loading = false, loadError = 
       setForm({ senderName: '', recipientName: '', recipientEmail: '', pickupAddress: '', dropoffAddress: '', pickupLatitude: null, pickupLongitude: null, dropoffLatitude: null, dropoffLongitude: null })
       await onCreated()
     } catch (requestError) {
-      setError(requestError.message || 'Could not create this shipment. Try again.')
+      setError(getUserMessage(requestError, 'We couldn’t create this shipment. Please try again.'))
     } finally {
       setBusy(false)
     }
@@ -113,7 +120,7 @@ export default function ShipmentsPage({ shipments, loading = false, loadError = 
       setShareDetails({ trackingId, url: `${window.location.origin}/share/${result.shareToken}`, code: result.recipientConfirmationCode })
       setCopied(currentToken ? 'Recipient link refreshed; the previous link is invalid.' : 'Recipient link created.')
     } catch (requestError) {
-      setShareError(requestError.message || 'Could not create a private tracking link.')
+      setShareError(getUserMessage(requestError, 'We couldn’t create a private tracking link. Please try again.'))
     } finally { setActionBusy('') }
   }
 
@@ -125,7 +132,7 @@ export default function ShipmentsPage({ shipments, loading = false, loadError = 
       if (shareDetails?.trackingId === trackingId) setShareDetails(null)
       setCopied('Private recipient link revoked')
     } catch (requestError) {
-      setShareError(requestError.message || 'Could not revoke the recipient link.')
+      setShareError(getUserMessage(requestError, 'We couldn’t revoke the recipient link. Please try again.'))
     } finally { setActionBusy('') }
   }
 
@@ -136,7 +143,7 @@ export default function ShipmentsPage({ shipments, loading = false, loadError = 
       await onRespondToReschedule(trackingId, approve)
       setCopied(approve ? 'New delivery date approved' : 'Delivery date request declined')
     } catch (requestError) {
-      setShareError(requestError.message || 'Could not update the delivery date request.')
+      setShareError(getUserMessage(requestError, 'We couldn’t update the delivery date request. Please try again.'))
     } finally { setActionBusy('') }
   }
 
@@ -145,7 +152,7 @@ export default function ShipmentsPage({ shipments, loading = false, loadError = 
       await navigator.clipboard.writeText(value)
       setCopied(`${label} copied`)
     } catch {
-      setShareError('Clipboard access failed. Select and copy the value manually.')
+      setShareError('We couldn’t copy that value. Please select and copy it manually.')
     }
   }
 

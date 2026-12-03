@@ -3,6 +3,7 @@ import Reveal from './Reveal'
 import Icon from './Icon'
 import TrackingOverview from './TrackingOverview'
 import ActivityTimeline from './ActivityTimeline'
+import { getUserMessage } from '../services/userMessages'
 
 const ShipmentMap = lazy(() => import('./ShipmentMap'))
 
@@ -37,7 +38,7 @@ export default function TrackingPage({ shipment, onProgressChange, onDemoDeliver
         }
         lastUpdate = now
       }
-      if (elapsed === 1 && !waitingForScheduledDate) Promise.resolve(onDemoDelivered?.(shipment.id)).catch((error) => setDeliveryError(error.message || 'Could not save the delivery status.'))
+      if (elapsed === 1 && !waitingForScheduledDate) Promise.resolve(onDemoDelivered?.(shipment.id)).catch((error) => setDeliveryError(getUserMessage(error, 'We couldn’t save the delivery update. Please try again.')))
       if (elapsed < 1) frameId = requestAnimationFrame(animate)
     }
     frameId = requestAnimationFrame(animate)

@@ -25,16 +25,19 @@ public class EmailOtpService {
     private final String apiKey;
     private final String senderEmail;
     private final String senderName;
+    private final EmailOtpSessionService sessionService;
     private final SecureRandom random = new SecureRandom();
 
     public EmailOtpService(Firestore firestore,
                            @Value("${brevo.api-key:}") String apiKey,
                            @Value("${brevo.sender-email:}") String senderEmail,
-                           @Value("${brevo.sender-name:Trace}") String senderName) {
+                           @Value("${brevo.sender-name:Trace}") String senderName,
+                           EmailOtpSessionService sessionService) {
         this.firestore = firestore;
         this.apiKey = apiKey;
         this.senderEmail = senderEmail;
         this.senderName = senderName;
+        this.sessionService = sessionService;
     }
 
     public void send(FirebaseToken token) throws Exception {
@@ -66,7 +69,7 @@ public class EmailOtpService {
         }
     }
 
-    public void verify(FirebaseToken token, String code) throws Exception {
+    public String verify(FirebaseToken token, String code) throws Exception {
         var ref = firestore.collection(COLLECTION).document(token.getUid());
         DocumentSnapshot record = ref.get().get();
         if (!record.exists()) throw new IllegalArgumentException("Request a verification code first.");
@@ -84,6 +87,7 @@ public class EmailOtpService {
         }
         FirebaseAuth.getInstance().updateUser(new com.google.firebase.auth.UserRecord.UpdateRequest(token.getUid()).setEmailVerified(true));
         ref.delete().get();
+        return sessionService.create(token.getUid());
     }
 
     private String hash(String code) throws Exception {

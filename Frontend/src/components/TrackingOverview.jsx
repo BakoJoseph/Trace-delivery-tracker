@@ -4,7 +4,7 @@ import { formatDeliveryEstimate } from '../services/deliveryEta'
 
 export default function TrackingOverview({ shipment }) {
   const heading = shipment?.status === 'Delivered' ? 'Delivered successfully' : shipment?.status === 'Created' ? 'Shipment created' : shipment?.status === 'Cancelled' ? 'Shipment cancelled' : 'On the way to you'
-  return <Reveal as="article" className="panel tracking-panel" delay={0.12}>
+  return <Reveal as="article" className="panel tracking-panel" direction="bottom" delay={0.12}>
     <div className="panel-heading"><div><div className="section-kicker">LATEST UPDATE</div><h2>{heading}</h2></div><span className={`status-pill ${shipment?.color || 'muted'}`}><span/> {shipment?.status || 'No shipment selected'}</span></div>
     {shipment ? <>
       <div className="shipment-intro"><div className={`shipment-icon ${shipment.color}`}><Icon name={shipment.icon}/></div><div><strong>{shipment.name}</strong><span>Tracking ID <b>{shipment.id}</b></span></div></div>

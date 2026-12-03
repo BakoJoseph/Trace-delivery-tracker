@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import L from 'leaflet'
 import { CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import Icon from './Icon'
+import { getUserMessage } from '../services/userMessages'
 import 'leaflet/dist/leaflet.css'
 
 const packageSvg = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>'
@@ -46,7 +47,7 @@ export default function ShipmentMap({ shipment, progress = shipment.progress }) 
       valid(shipment.fromPosition) ? shipment.fromPosition : resolveAddress(shipment.from),
       valid(shipment.toPosition) ? shipment.toPosition : resolveAddress(shipment.to),
     ]).then(setResolvedRoute).catch((error) => {
-      if (error.name !== 'AbortError') { setResolvedRoute([]); setRouteError(error.message || 'The shipment locations could not be placed on the map.') }
+      if (error.name !== 'AbortError') { setResolvedRoute([]); setRouteError(getUserMessage(error, 'We couldn’t place these locations on the map. Check the addresses and try again.')) }
     }).finally(() => { if (!controller.signal.aborted) setRouteLoading(false) })
     return () => controller.abort()
   }, [shipment.id, shipment.from, shipment.to, shipment.fromPosition, shipment.toPosition])

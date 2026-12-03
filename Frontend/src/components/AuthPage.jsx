@@ -1,7 +1,10 @@
 import { useState } from 'react'
-import traceLogo from '../assets/trace-logo.jpeg'
-import traceTruck from '../assets/trace-truck-cutout.png'
+import traceLogo from '../assets/trace-mark-dark.png'
+import traceLogoOnLight from '../assets/trace-mark-light.png'
+import traceText from '../assets/trace-wordmark-dark.png'
 import Icon from './Icon'
+import { getUserMessage } from '../services/userMessages'
+import WorldMapArtwork from './WorldMapArtwork'
 
 export default function AuthPage({ mode, onModeChange, onBack, onEmailSubmit, onGoogleSubmit, authConfigured = false }) {
   const isSignup = mode === 'Create account'
@@ -19,9 +22,15 @@ export default function AuthPage({ mode, onModeChange, onBack, onEmailSubmit, on
       'auth/weak-password': 'Choose a stronger password with at least 8 characters.',
       'auth/popup-closed-by-user': 'The Google sign-in window was closed before finishing.',
       'auth/popup-blocked': 'Your browser blocked the Google sign-in window. Allow pop-ups and try again.',
+      'auth/cancelled-popup-request': 'Another sign-in window is already open. Finish or close it, then try again.',
+      'auth/operation-not-allowed': 'Google sign-in isn’t available right now. Try signing in with your email instead.',
+      'auth/unauthorized-domain': 'Google sign-in isn’t available from this site yet. Try email sign-in or contact the site administrator.',
+      'auth/invalid-api-key': 'Sign-in is temporarily unavailable. Please try again later.',
+      'auth/network-request-failed': 'We couldn’t reach the sign-in service. Check your connection and try again.',
+      'auth/internal-error': 'We couldn’t complete Google sign-in. Try again or use email sign-in.',
       'auth/too-many-requests': 'Too many attempts. Wait a moment and try again.',
     }
-    return messages[error?.code] || error?.message || 'Sign-in could not be completed. Please try again.'
+    return messages[error?.code] || getUserMessage(error, 'We couldn’t complete sign-in. Please check your details and try again.')
   }
 
   async function submitForm(event) {
@@ -56,9 +65,9 @@ export default function AuthPage({ mode, onModeChange, onBack, onEmailSubmit, on
 
   return <div className="auth-page">
     <aside className="auth-story">
-      <button className="auth-brand" type="button" onClick={onBack} aria-label="Trace home"><img src={traceLogo} alt="Trace"/></button>
+      <button className="auth-brand" type="button" onClick={onBack} aria-label="Trace home"><img className="auth-brand-mark" src={traceLogo} alt="" aria-hidden="true"/><img className="auth-brand-text" src={traceText} alt="Trace"/></button>
       <div className="auth-story-copy"><span className="auth-overline"><i/> DELIVERY, MADE VISIBLE</span><h1>Know where<br/>your package is.</h1><p>Every shipment update, in one clear place. Track. Know. Receive.</p></div>
-      <img className="auth-truck" src={traceTruck} alt="Trace delivery truck"/>
+      <div className="auth-map-scene"><WorldMapArtwork isDark/></div>
       <div className="auth-story-footer"><span>Real-time tracking</span><span>Fast deliveries</span><span>On-time updates</span></div>
     </aside>
 
@@ -66,7 +75,7 @@ export default function AuthPage({ mode, onModeChange, onBack, onEmailSubmit, on
       <div className="auth-topline"><span/><div className="auth-switch-copy">{isSignup ? 'Already have an account?' : 'New to Trace?'} <button type="button" onClick={() => { setNotice(''); onModeChange(isSignup ? 'Sign in' : 'Create account') }}>{isSignup ? 'Sign in' : 'Create account'}</button></div></div>
 
       <div className="auth-form-wrap">
-        <div className="auth-form-mark"><img src={traceLogo} alt="Trace logo"/></div>
+        <div className="auth-form-mark"><img src={traceLogoOnLight} alt="Trace logo"/></div>
         <div className="section-kicker">YOUR TRACE ACCOUNT</div>
         <h2>{isSignup ? 'Create your account' : 'Welcome back'}</h2>
         <p className="auth-form-intro">{isSignup ? 'A clearer view of every delivery starts here.' : 'Sign in to keep your deliveries in view.'}</p>

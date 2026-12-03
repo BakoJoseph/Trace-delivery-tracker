@@ -23,8 +23,13 @@ public class EmailOtpController {
     @PostMapping("/verify")
     public ResponseEntity<?> verify(@RequestAttribute("firebaseToken") FirebaseToken token,
                                     @Valid @RequestBody VerifyRequest request) throws Exception {
-        service.verify(token, request.code());
-        return ResponseEntity.ok(Map.of("verified", true));
+        String sessionToken = service.verify(token, request.code());
+        return ResponseEntity.ok(Map.of("verified", true, "sessionToken", sessionToken));
+    }
+
+    @GetMapping("/session")
+    public ResponseEntity<?> session() {
+        return ResponseEntity.ok(Map.of("valid", true));
     }
 
     public record VerifyRequest(@Pattern(regexp = "\\d{6}") String code) {}

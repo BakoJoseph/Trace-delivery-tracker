@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import traceLogo from './assets/trace-wordmark.png'
-import traceMark from './assets/trace-logo.png'
+import traceWordmarkLight from './assets/trace-wordmark-light.png'
+import traceWordmarkDark from './assets/trace-wordmark-dark.png'
+import traceMarkLight from './assets/trace-mark-light.png'
+import traceMarkDark from './assets/trace-mark-dark.png'
 import { initialNotifications } from './data/notifications'
 import ActivityTimeline from './components/ActivityTimeline'
 import AuthPage from './components/AuthPage'
+import SiteIntro from './components/SiteIntro'
 import EmailOtpPage from './components/EmailOtpPage'
 import AppFooter from './components/AppFooter'
 import NotificationsPage from './components/NotificationsPage'
@@ -21,7 +24,8 @@ import Welcome from './components/Welcome'
 import { auth, firebaseConfigured } from './firebase'
 import { createAccountWithEmail, signInWithEmail, signInWithGoogle } from './services/firebaseAuth'
 import { onAuthStateChanged, signOut } from 'firebase/auth'
-import { createTrackingShare, fetchDelivery, fetchDeliveries, fetchNotifications, markAllNotificationsRead, markDeliveryDelivered, markNotificationRead, respondToReschedule, revokeTrackingShare, updateDemoDeliveryProgress } from './services/deliveryApi'
+import { clearEmailOtpSession, createTrackingShare, fetchDelivery, fetchDeliveries, fetchNotifications, hasEmailOtpSession, markAllNotificationsRead, markDeliveryDelivered, markNotificationRead, respondToReschedule, revokeTrackingShare, updateDemoDeliveryProgress } from './services/deliveryApi'
+import { getUserMessage } from './services/userMessages'
 import './App.css'
 
 const DELIVERY_PROGRESS = { CREATED: 8, PICKED_UP: 25, IN_TRANSIT: 58, OUT_FOR_DELIVERY: 85, DELIVERED: 100, CANCELLED: 0 }
@@ -105,6 +109,7 @@ function App() {
   const [currentUser, setCurrentUser] = useState(null)
   const [otpVerified, setOtpVerified] = useState(false)
   const [authReady, setAuthReady] = useState(!firebaseConfigured)
+  const [showSiteIntro, setShowSiteIntro] = useState(true)
   const [isDark, setIsDark] = useState(() => {
     try {
       return localStorage.getItem('trace-theme') === 'dark'
@@ -113,18 +118,20 @@ function App() {
     }
   })
 
+  const completeSiteIntro = useCallback(() => setShowSiteIntro(false), [])
+
   const reloadNotifications = useCallback(async () => {
-    if (!currentUser?.uid) return
+    if (!currentUser?.uid || !otpVerified) return
     setNotificationsLoading(true)
     setNotificationsError('')
     try {
       setNotifications(await fetchNotifications())
     } catch (error) {
-      setNotificationsError(error.message || 'Notifications could not be loaded.')
+      setNotificationsError(getUserMessage(error, 'We couldn’t load your notifications. Please try again.'))
     } finally {
       setNotificationsLoading(false)
     }
-  }, [currentUser?.uid])
+  }, [currentUser?.uid, otpVerified])
 
   const handleMarkNotificationRead = useCallback(async (id) => {
     try {
@@ -132,7 +139,7 @@ function App() {
       setNotifications((current) => current.map((notification) => notification.id === id ? { ...notification, unread: false } : notification))
       setNotificationsError('')
     } catch (error) {
-      setNotificationsError(error.message || 'Could not update this notification.')
+      setNotificationsError(getUserMessage(error, 'We couldn’t update this notification. Please try again.'))
     }
   }, [])
 
@@ -142,44 +149,56 @@ function App() {
       setNotifications((current) => current.map((notification) => ({ ...notification, unread: false })))
       setNotificationsError('')
     } catch (error) {
-      setNotificationsError(error.message || 'Could not update your notifications.')
+      setNotificationsError(getUserMessage(error, 'We couldn’t update your notifications. Please try again.'))
     }
   }, [])
 
   useEffect(() => {
     if (!auth) return undefined
-    return onAuthStateChanged(auth, (user) => {
+    return onAuthStateChanged(auth, async (user) => {
       const route = readRoute()
+      setAuthReady(false)
       setCurrentUser(user)
       setOtpVerified(false)
-      setAuthReady(true)
       if (route.publicToken) {
         setPublicToken(route.publicToken)
         setActiveNav('Public Tracking')
+        setAuthReady(true)
         return
       }
-      if (user && user.providerData.some((provider) => provider.providerId === 'password') && !user.emailVerified) {
-        setActiveNav('Sign in')
-        window.history.replaceState({}, '', '/verify-email')
-      } else if (user) {
-        const targetNav = route.nav === 'Create account' || route.nav === 'Sign in' ? 'Overview' : route.nav
-        setActiveNav(targetNav)
-        window.history.replaceState({}, '', routePath(targetNav, route.trackingId))
-        if (targetNav === 'Track Package' && route.trackingId) {
-          setQuery(route.trackingId)
-          fetchDelivery(route.trackingId).then((delivery) => {
-            const view = toShipmentView(delivery)
-            setActiveShipment(view)
-            setShipments((current) => current.some((shipment) => shipment.id === view.id) ? current : [view, ...current])
-          }).catch(() => setActiveShipment(null))
+      setPublicToken(null)
+      if (user) {
+        // Reuse the saved OTP token on reload. Protected API requests validate
+        // it server-side and dispatch an OTP challenge only when it is rejected.
+        const validSession = hasEmailOtpSession()
+        if (auth.currentUser?.uid !== user.uid) return
+        if (!validSession) {
+          setActiveNav('Sign in')
+          window.history.replaceState({}, '', '/verify-email')
+        } else {
+          setOtpVerified(true)
+          const targetNav = route.nav === 'Create account' || route.nav === 'Sign in' ? 'Overview' : route.nav
+          setActiveNav(targetNav)
+          window.history.replaceState({}, '', routePath(targetNav, route.trackingId))
+          if (targetNav === 'Track Package' && route.trackingId) {
+            setQuery(route.trackingId)
+            fetchDelivery(route.trackingId).then((delivery) => {
+              const view = toShipmentView(delivery)
+              setActiveShipment(view)
+              setShipments((current) => current.some((shipment) => shipment.id === view.id) ? current : [view, ...current])
+            }).catch(() => setActiveShipment(null))
+          }
         }
       } else if (route.nav === 'Create account') {
+        clearEmailOtpSession()
         setActiveNav('Create account')
         window.history.replaceState({}, '', APP_ROUTES['Create account'])
       } else {
+        clearEmailOtpSession()
         setActiveNav('Sign in')
         window.history.replaceState({}, '', APP_ROUTES['Sign in'])
       }
+      setAuthReady(true)
     })
   }, [])
 
@@ -201,7 +220,8 @@ function App() {
         }
         return
       }
-      if (currentUser.providerData.some((provider) => provider.providerId === 'password') && !currentUser.emailVerified && !otpVerified) {
+      if (!otpVerified) {
+        setActiveNav('Sign in')
         window.history.replaceState({}, '', '/verify-email')
         return
       }
@@ -217,7 +237,18 @@ function App() {
   }, [currentUser, otpVerified])
 
   useEffect(() => {
-    if (!currentUser?.uid) {
+    function handleOtpRequired() {
+      if (!auth.currentUser) return
+      setOtpVerified(false)
+      setActiveNav('Sign in')
+      window.history.replaceState({}, '', '/verify-email')
+    }
+    window.addEventListener('trace:email-otp-required', handleOtpRequired)
+    return () => window.removeEventListener('trace:email-otp-required', handleOtpRequired)
+  }, [])
+
+  useEffect(() => {
+    if (!currentUser?.uid || !otpVerified) {
       setShipments([])
       setShipmentsLoading(false)
       setShipmentsError('')
@@ -233,14 +264,14 @@ function App() {
     setNotificationsError('')
     fetchDeliveries()
       .then((deliveryList) => { if (active) { setShipments(deliveryList.map(toShipmentView)); setShipmentsError('') } })
-      .catch((error) => { if (active) { setShipments([]); setShipmentsError(error.message || 'Your shipments could not be loaded.') } })
+      .catch((error) => { if (active) { setShipments([]); setShipmentsError(getUserMessage(error, 'We couldn’t load your shipments. Please try again.')) } })
       .finally(() => { if (active) setShipmentsLoading(false) })
     fetchNotifications()
       .then((notificationList) => { if (active) { setNotifications(notificationList); setNotificationsError('') } })
-      .catch((error) => { if (active) { setNotifications([]); setNotificationsError(error.message || 'Notifications could not be loaded.') } })
+      .catch((error) => { if (active) { setNotifications([]); setNotificationsError(getUserMessage(error, 'We couldn’t load your notifications. Please try again.')) } })
       .finally(() => { if (active) setNotificationsLoading(false) })
     return () => { active = false }
-  }, [currentUser?.uid])
+  }, [currentUser?.uid, otpVerified])
 
   useEffect(() => {
     if (activeNav === 'Notifications') reloadNotifications()
@@ -282,21 +313,22 @@ function App() {
     try {
       setShipments((await fetchDeliveries()).map(toShipmentView))
     } catch (error) {
-      setShipmentsError(error.message || 'Your shipments could not be loaded.')
-      throw error
+      const message = getUserMessage(error, 'We couldn’t load your shipments. Please try again.')
+      setShipmentsError(message)
+      throw new Error(message)
     } finally {
       setShipmentsLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    if (!currentUser || activeNav !== 'My Shipments') return undefined
+    if (!currentUser || !otpVerified || activeNav !== 'My Shipments') return undefined
     const interval = window.setInterval(() => {
       fetchDeliveries().then((deliveryList) => setShipments(deliveryList.map(toShipmentView))).catch(() => {})
       fetchNotifications().then(setNotifications).catch(() => {})
     }, 15000)
     return () => window.clearInterval(interval)
-  }, [activeNav, currentUser?.uid])
+  }, [activeNav, currentUser?.uid, otpVerified])
 
   const handleCreateTrackingShare = useCallback(async (trackingId) => {
     const result = await createTrackingShare(trackingId)
@@ -342,6 +374,11 @@ function App() {
 
   async function submitGoogleAuth() {
     await signInWithGoogle()
+  }
+
+  function signOutFromApp() {
+    clearEmailOtpSession()
+    return signOut(auth)
   }
 
   function toggleTheme() {
@@ -415,17 +452,17 @@ function App() {
     }).catch(() => { setActiveShipment(null); setSearched(true) })
   }
 
-  if (publicToken) return <PublicTrackingPage key={publicToken} token={publicToken} isDark={isDark} onThemeToggle={toggleTheme}/>
-  if (!authReady) return <div className={`auth-loading ${isDark ? 'theme-dark' : 'theme-light'}`} role="status">Checking your Trace session…</div>
+  if (publicToken) return <><PublicTrackingPage key={publicToken} token={publicToken} isDark={isDark} onThemeToggle={toggleTheme}/>{showSiteIntro && <SiteIntro isDark={isDark} onComplete={completeSiteIntro}/>}</>
+  if (!authReady) return <><div className={`auth-loading ${isDark ? 'theme-dark' : 'theme-light'}`} role="status">Checking your Trace session…</div>{showSiteIntro && <SiteIntro isDark={isDark} onComplete={completeSiteIntro}/>}</>
 
-  return <div className={`app-shell ${sidebarCollapsed ? 'is-collapsed' : ''} ${mobileSidebarOpen ? 'mobile-drawer-open' : ''} ${isDark ? 'theme-dark' : 'theme-light'}`}>
-    {!currentUser ? <AuthPage mode={activeNav === 'Create account' ? 'Create account' : 'Sign in'} onModeChange={navigate} onBack={() => navigate('Sign in')} onEmailSubmit={submitAuth} onGoogleSubmit={submitGoogleAuth} authConfigured={firebaseConfigured}/> : currentUser.providerData.some((provider) => provider.providerId === 'password') && !currentUser.emailVerified && !otpVerified ? <EmailOtpPage user={currentUser} onVerified={() => { setOtpVerified(true); navigate('Overview') }} onSignOut={() => signOut(auth)}/> : <>
-      <Sidebar logo={traceLogo} mark={traceMark} activeNav={activeNav} onNavigate={navigate} collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((current) => !current)} mobileOpen={mobileSidebarOpen} onMobileOpen={() => setMobileSidebarOpen(true)} onMobileClose={() => setMobileSidebarOpen(false)} user={currentUser}/>
+  return <><div className={`app-shell ${sidebarCollapsed ? 'is-collapsed' : ''} ${mobileSidebarOpen ? 'mobile-drawer-open' : ''} ${isDark ? 'theme-dark' : 'theme-light'}`}>
+    {!currentUser ? <AuthPage mode={activeNav === 'Create account' ? 'Create account' : 'Sign in'} onModeChange={navigate} onBack={() => navigate('Sign in')} onEmailSubmit={submitAuth} onGoogleSubmit={submitGoogleAuth} authConfigured={firebaseConfigured}/> : !otpVerified ? <EmailOtpPage user={currentUser} onVerified={() => { setOtpVerified(true); navigate('Overview') }} onSignOut={signOutFromApp}/> : <>
+      <Sidebar logo={isDark ? traceWordmarkDark : traceWordmarkLight} mark={isDark ? traceMarkDark : traceMarkLight} activeNav={activeNav} onNavigate={navigate} collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((current) => !current)} mobileOpen={mobileSidebarOpen} onMobileOpen={() => setMobileSidebarOpen(true)} onMobileClose={() => setMobileSidebarOpen(false)} user={currentUser}/>
       {mobileSidebarOpen && <button className="mobile-sidebar-backdrop" type="button" aria-label="Close navigation" onClick={() => setMobileSidebarOpen(false)}/>}
       <main className="main-content" id="overview">
-        <Topbar activeNav={activeNav} onNotificationsClick={() => navigate('Notifications')} onProfileClick={() => navigate('Settings')} unreadCount={notifications.filter((notification) => notification.unread).length} isDark={isDark} onThemeToggle={toggleTheme} onSignOut={() => signOut(auth)} user={currentUser}/>
+        <Topbar activeNav={activeNav} onNotificationsClick={() => navigate('Notifications')} onProfileClick={() => navigate('Settings')} unreadCount={notifications.filter((notification) => notification.unread).length} isDark={isDark} onThemeToggle={toggleTheme} onSignOut={signOutFromApp} user={currentUser}/>
         {activeNav === 'My Shipments' ? <ShipmentsPage shipments={shipments} loading={shipmentsLoading} loadError={shipmentsError} onCreated={refreshShipments} onTrack={openTracking} onShare={handleCreateTrackingShare} onRevokeShare={handleRevokeTrackingShare} onRespondToReschedule={handleRespondToReschedule}/> : activeNav === 'Notifications' ? <NotificationsPage notifications={notifications} loading={notificationsLoading} loadError={notificationsError} onRetry={reloadNotifications} onMarkRead={handleMarkNotificationRead} onMarkAllRead={handleMarkAllNotificationsRead} onTrack={openTracking}/> : activeNav === 'Settings' ? <SettingsPage user={currentUser} onProfileUpdated={setCurrentUser}/> : activeNav === 'Track Package' ? <TrackingPage shipment={activeShipment} onProgressChange={handleDemoProgress} onDemoDelivered={handleDemoDelivered} onBack={() => navigate('Overview')} onDetailsClick={() => navigate('My Shipments')}/> : <>
-          <Welcome user={currentUser}/>
+          <Welcome user={currentUser} isDark={isDark}/>
           <TrackPackageForm query={query} onQueryChange={setQuery} onSubmit={trackPackage} searched={searched} activeShipment={activeShipment}/>
           <ShipmentStats shipments={shipments}/>
           <section className="content-grid"><TrackingOverview shipment={activeShipment}/><ActivityTimeline shipment={activeShipment} onDetailsClick={() => document.getElementById('shipments')?.scrollIntoView({ behavior: 'smooth' })}/></section>
@@ -434,7 +471,7 @@ function App() {
         </>}
       </main>
     </>}
-  </div>
+  </div>{showSiteIntro && <SiteIntro isDark={isDark} onComplete={completeSiteIntro}/>}</>
 }
 
 export default App

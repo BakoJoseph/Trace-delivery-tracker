@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Reveal from './Reveal'
 import Icon from './Icon'
+import { getUserMessage } from '../services/userMessages'
 import { updateProfile } from 'firebase/auth'
 import { auth } from '../firebase'
 import { fetchProfile, saveProfile, uploadProfilePhoto } from '../services/deliveryApi'
@@ -107,9 +108,9 @@ export default function SettingsPage({ user, onProfileUpdated }) {
       onProfileUpdated?.({ uid: user.uid, email: user.email, displayName: settings.name.trim(), photoURL, phoneNumber: user.phoneNumber, providerData: user.providerData })
       setPhotoFile(null)
       setSaved(true)
-    } catch {
+    } catch (error) {
       setSaved(false)
-      setSaveError('Could not save your profile right now. Please try again.')
+      setSaveError(getUserMessage(error, 'We couldn’t save your profile right now. Please try again.'))
     } finally {
       setSaving(false)
     }
